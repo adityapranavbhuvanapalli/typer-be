@@ -1,0 +1,797 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Typer API",
+    "version": "1.0.0",
+    "description": "REST API for the Typer competitive typing platform. Supports JWT-based authentication, Google & GitHub OAuth, challenge management, typing attempt submission, leaderboards, and user profiles.\n\n## Authentication\nAll protected endpoints require a `Bearer <JWT>` token in the `Authorization` header. Tokens are obtained via `/auth/register`, `/auth/login`, or the OAuth callback redirects."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "API v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT obtained from `/auth/register`, `/auth/login`, or OAuth callback."
+      }
+    },
+    "schemas": {
+      "Error400": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        },
+        "example": { "error": "Username and password are required" }
+      },
+      "Error401": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        },
+        "example": { "error": "Access token missing" }
+      },
+      "Error403": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        },
+        "example": { "error": "Invalid or expired token" }
+      },
+      "Error404": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        },
+        "example": { "error": "User not found" }
+      },
+      "Error500": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" }
+        },
+        "example": { "error": "Internal server error" }
+      },
+      "AuthSuccess": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Signed JWT valid for 7 days",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJjbW95OWo4YnUwMDAwemplYmQ0dW95MGoiLCJ1c2VybmFtZSI6ImFsZXh0eXBlciIsImlhdCI6MTc0Njc5MTUyMywiZXhwIjoxNzQ3Mzk2MzIzfQ.signature"
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "example": "cmoy9j8bu0000xjebd4uoy0je" },
+              "username": { "type": "string", "example": "alextyper" }
+            }
+          }
+        }
+      },
+      "UserProfile": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "example": "cmoy9j8bu0000xjebd4uoy0je" },
+          "username": { "type": "string", "example": "alextyper" },
+          "email": { "type": "string", "nullable": true, "example": "alex@example.com" },
+          "firstName": { "type": "string", "nullable": true, "example": "Alex" },
+          "lastName": { "type": "string", "nullable": true, "example": "Turner" },
+          "bio": { "type": "string", "nullable": true, "example": "Typing enthusiast, 100+ WPM" },
+          "location": { "type": "string", "nullable": true, "example": "San Francisco, CA" },
+          "website": { "type": "string", "nullable": true, "example": "https://alexturner.dev" },
+          "github": { "type": "string", "nullable": true, "example": "alexturner" },
+          "linkedin": { "type": "string", "nullable": true, "example": "alexturner-dev" },
+          "averageWpm": { "type": "number", "example": 92.4 },
+          "topWpm": { "type": "number", "example": 118.0 },
+          "totalCompleted": { "type": "integer", "example": 47 },
+          "currentStreak": { "type": "integer", "example": 5 },
+          "longestStreak": { "type": "integer", "example": 12 },
+          "createdAt": { "type": "string", "format": "date-time", "example": "2026-01-15T08:00:00.000Z" }
+        }
+      },
+      "Challenge": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "example": "cmonlz1im0001kz0448uhcqcm" },
+          "serialNo": { "type": "integer", "example": 1 },
+          "title": { "type": "string", "example": "The Old Man and the Sea" },
+          "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD", "SUPER_HARD"], "example": "MEDIUM" },
+          "content": { "type": "string", "example": "He was an old man who fished alone in a skiff..." },
+          "isDaily": { "type": "boolean", "example": false },
+          "dailyDate": { "type": "string", "format": "date-time", "nullable": true, "example": null },
+          "createdAt": { "type": "string", "format": "date-time", "example": "2026-01-10T00:00:00.000Z" }
+        }
+      },
+      "PaginatedChallenges": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Challenge" }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "page": { "type": "integer", "example": 1 },
+              "pageSize": { "type": "integer", "example": 25 },
+              "totalCount": { "type": "integer", "example": 120 },
+              "totalPages": { "type": "integer", "example": 5 }
+            }
+          }
+        }
+      },
+      "LeaderboardUser": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "example": "cmoy9j8bu0000xjebd4uoy0je" },
+          "username": { "type": "string", "example": "alextyper" },
+          "name": { "type": "string", "nullable": true, "example": "Alex Turner" },
+          "image": { "type": "string", "nullable": true, "example": "https://avatars.githubusercontent.com/u/123456" },
+          "topWpm": { "type": "number", "example": 118.0 },
+          "averageWpm": { "type": "number", "example": 92.4 },
+          "totalCompleted": { "type": "integer", "example": 47 },
+          "currentStreak": { "type": "integer", "example": 5 },
+          "longestStreak": { "type": "integer", "example": 12 }
+        }
+      },
+      "PaginatedLeaderboard": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/LeaderboardUser" }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "page": { "type": "integer", "example": 1 },
+              "pageSize": { "type": "integer", "example": 25 },
+              "totalCount": { "type": "integer", "example": 200 },
+              "totalPages": { "type": "integer", "example": 8 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "summary": "Register a new user",
+        "description": "Creates a new user account using username/password credentials. Returns a signed 7-day JWT on success. Email is optional.",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["username", "password"],
+                "properties": {
+                  "username": { "type": "string", "example": "alextyper" },
+                  "password": { "type": "string", "example": "Str0ngP@ssword!" },
+                  "email": { "type": "string", "example": "alex@example.com" },
+                  "firstName": { "type": "string", "example": "Alex" },
+                  "lastName": { "type": "string", "example": "Turner" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User registered successfully. Returns JWT and basic user info.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthSuccess" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed. Username or password missing, or username/email already taken.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error400" },
+                "examples": {
+                  "missingFields": {
+                    "summary": "Required fields missing",
+                    "value": { "error": "Username and password are required" }
+                  },
+                  "duplicate": {
+                    "summary": "Username or email already exists",
+                    "value": { "error": "Username or email already exists" }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (e.g., database unavailable).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Login with username and password",
+        "description": "Authenticates an existing user and returns a signed 7-day JWT. Only works for accounts registered via username/password, not OAuth-only accounts.",
+        "tags": ["Auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["username", "password"],
+                "properties": {
+                  "username": { "type": "string", "example": "alextyper" },
+                  "password": { "type": "string", "example": "Str0ngP@ssword!" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful. Returns JWT and basic user info.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthSuccess" }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required fields.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error400" },
+                "example": { "error": "Username and password are required" }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials — username not found, account has no password (OAuth only), or password mismatch.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error401" },
+                "example": { "error": "Invalid credentials" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/google": {
+      "get": {
+        "summary": "Initiate Google OAuth login",
+        "description": "Redirects the browser to Google's OAuth 2.0 consent screen. After the user authorises, Google calls `/auth/google/callback`. The backend then finds or creates the user and redirects to `FRONTEND_URL/auth/callback?token=<JWT>`.\n\n**This endpoint cannot be tested in Swagger UI — open it directly in a browser.**",
+        "tags": ["Auth"],
+        "responses": {
+          "302": { "description": "Redirect to Google OAuth consent screen." }
+        }
+      }
+    },
+    "/auth/github": {
+      "get": {
+        "summary": "Initiate GitHub OAuth login",
+        "description": "Redirects the browser to GitHub's OAuth authorisation page. After the user authorises, GitHub calls `/auth/github/callback`. The backend then finds or creates the user and redirects to `FRONTEND_URL/auth/callback?token=<JWT>`.\n\n**This endpoint cannot be tested in Swagger UI — open it directly in a browser.**",
+        "tags": ["Auth"],
+        "responses": {
+          "302": { "description": "Redirect to GitHub OAuth authorisation page." }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Get current authenticated user",
+        "description": "Returns the full profile of the currently authenticated user. Accepts both API JWTs and legacy NextAuth session tokens.",
+        "tags": ["Auth"],
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Returns the authenticated user's profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": { "$ref": "#/components/schemas/UserProfile" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token provided.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error401" },
+                "example": { "error": "Access token missing" }
+              }
+            }
+          },
+          "403": {
+            "description": "Token is invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error403" },
+                "example": { "error": "Invalid or expired token" }
+              }
+            }
+          },
+          "404": {
+            "description": "Token was valid but the user no longer exists in the database.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error404" },
+                "example": { "error": "User not found" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/challenges": {
+      "get": {
+        "summary": "List all challenges",
+        "description": "Returns a paginated list of typing challenges ordered by serial number ascending.",
+        "tags": ["Challenges"],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": { "type": "integer", "default": 1, "example": 1 },
+            "description": "Page number (1-indexed)."
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": { "type": "integer", "default": 25, "example": 25 },
+            "description": "Number of challenges per page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of challenges.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaginatedChallenges" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/challenges/daily": {
+      "get": {
+        "summary": "Get today's daily challenge",
+        "description": "Returns the single challenge currently marked as the daily challenge (`isDaily: true`). There is at most one daily challenge at any time.",
+        "tags": ["Challenges"],
+        "responses": {
+          "200": {
+            "description": "The current daily challenge.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Challenge" },
+                "example": {
+                  "id": "cmonlz1im0001kz0448uhcqcm",
+                  "serialNo": 7,
+                  "title": "Moby Dick",
+                  "difficulty": "HARD",
+                  "content": "Call me Ishmael. Some years ago...",
+                  "isDaily": true,
+                  "dailyDate": "2026-05-09T00:00:00.000Z",
+                  "createdAt": "2026-01-10T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No daily challenge has been set yet.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error404" },
+                "example": { "error": "No daily challenge found" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/challenges/{id}": {
+      "get": {
+        "summary": "Get a challenge by ID",
+        "description": "Fetches a single challenge by its unique cuid.",
+        "tags": ["Challenges"],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "example": "cmonlz1im0001kz0448uhcqcm" },
+            "description": "The challenge's unique cuid."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Challenge details.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Challenge" }
+              }
+            }
+          },
+          "404": {
+            "description": "Challenge not found.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error404" },
+                "example": { "error": "Challenge not found" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attempts": {
+      "post": {
+        "summary": "Submit a typing attempt",
+        "description": "Records a completed typing attempt and updates the user's aggregated stats (`topWpm`, `averageWpm`, `totalCompleted`). If the challenge is the daily challenge and the user hasn't already completed it today, the streak counters are also updated.\n\n**Security:** `userId` must be provided in the body and must match the `userId` encoded in the Bearer JWT. This prevents users from submitting attempts on behalf of others.",
+        "tags": ["Attempts"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["userId", "challengeId", "wpm", "accuracy", "timeSeconds"],
+                "properties": {
+                  "userId": { "type": "string", "example": "cmoy9j8bu0000xjebd4uoy0je", "description": "The authenticated user's ID (FK → User.id). Must match the JWT token's userId." },
+                  "challengeId": { "type": "string", "example": "cmonlz1im0001kz0448uhcqcm", "description": "The ID of the challenge that was completed (FK → Challenge.id)." },
+                  "wpm": { "type": "number", "example": 85.5, "description": "Words per minute achieved." },
+                  "accuracy": { "type": "number", "example": 98.2, "description": "Typing accuracy as a percentage (0–100)." },
+                  "timeSeconds": { "type": "number", "example": 45.0, "description": "Time taken in seconds." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Attempt recorded and user stats updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid fields.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error400" },
+                "examples": {
+                  "missingUserId": {
+                    "summary": "userId not provided",
+                    "value": { "error": "userId is required" }
+                  },
+                  "missingFields": {
+                    "summary": "Other required fields missing or wrong type",
+                    "value": { "error": "Missing required fields or invalid types: challengeId, wpm, accuracy, timeSeconds" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No authentication token provided.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error401" },
+                "example": { "error": "Access token missing" }
+              }
+            }
+          },
+          "403": {
+            "description": "Token is invalid/expired, or the `userId` in the body does not match the authenticated user.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error403" },
+                "examples": {
+                  "invalidToken": {
+                    "summary": "Token invalid or expired",
+                    "value": { "error": "Invalid or expired token" }
+                  },
+                  "userIdMismatch": {
+                    "summary": "userId does not match token",
+                    "value": { "error": "userId in body does not match authenticated user" }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found in database.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error404" },
+                "example": { "error": "User not found" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leaderboards": {
+      "get": {
+        "summary": "Get global leaderboards",
+        "description": "Returns a paginated list of users sorted by a chosen statistic. Only users with at least one completed challenge (`totalCompleted > 0`) are included.",
+        "tags": ["Leaderboards"],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": ["topWpm", "averageWpm", "totalCompleted", "longestStreak"],
+              "default": "topWpm"
+            },
+            "description": "The stat to sort by."
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": { "type": "integer", "default": 1, "example": 1 },
+            "description": "Page number (1-indexed)."
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": { "type": "integer", "default": 25, "example": 25 },
+            "description": "Number of users per page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated leaderboard data.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PaginatedLeaderboard" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{username}": {
+      "get": {
+        "summary": "Get public user profile",
+        "description": "Returns the public profile of a user by their username. Does not require authentication.",
+        "tags": ["Users"],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": { "type": "string", "example": "alextyper" },
+            "description": "The user's unique username."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User public profile.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UserProfile" }
+              }
+            }
+          },
+          "404": {
+            "description": "No user found with that username.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error404" },
+                "example": { "error": "User not found" }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "put": {
+        "summary": "Update user profile",
+        "description": "Updates the authenticated user's editable profile fields. Requires that the token's `userId` matches the path `id` (users can only update their own profile). GitHub and LinkedIn values can be provided as full URLs or just handles — full URLs will be automatically stripped to handles.",
+        "tags": ["Users"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "example": "cmoy9j8bu0000xjebd4uoy0je" },
+            "description": "The user's unique cuid."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["firstName", "lastName", "username"],
+                "properties": {
+                  "firstName": { "type": "string", "example": "Alex" },
+                  "lastName": { "type": "string", "example": "Turner" },
+                  "username": { "type": "string", "example": "alextyper" },
+                  "bio": { "type": "string", "example": "Typing enthusiast, 100+ WPM", "nullable": true },
+                  "location": { "type": "string", "example": "San Francisco, CA", "nullable": true },
+                  "website": { "type": "string", "example": "https://alexturner.dev", "nullable": true },
+                  "linkedin": { "type": "string", "example": "alexturner-dev", "nullable": true, "description": "Handle or full URL — will be normalised to handle." },
+                  "github": { "type": "string", "example": "alexturner", "nullable": true, "description": "Handle or full URL — will be normalised to handle." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile updated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "example": "cmoy9j8bu0000xjebd4uoy0je" },
+                        "username": { "type": "string", "example": "alextyper" },
+                        "firstName": { "type": "string", "example": "Alex" },
+                        "lastName": { "type": "string", "example": "Turner" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing mandatory fields or username is already taken by another user.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error400" },
+                "examples": {
+                  "missingFields": {
+                    "summary": "Required fields missing",
+                    "value": { "error": "First Name, Last Name, and Username are mandatory." }
+                  },
+                  "usernameTaken": {
+                    "summary": "Username taken",
+                    "value": { "error": "Username is already taken." }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No authentication token provided.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error401" },
+                "example": { "error": "Access token missing" }
+              }
+            }
+          },
+          "403": {
+            "description": "Token is invalid/expired, or the token belongs to a different user than the `id` in the path.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error403" },
+                "examples": {
+                  "invalidToken": {
+                    "summary": "Token invalid",
+                    "value": { "error": "Invalid or expired token" }
+                  },
+                  "forbidden": {
+                    "summary": "Attempting to edit another user",
+                    "value": { "error": "Forbidden" }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error500" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
