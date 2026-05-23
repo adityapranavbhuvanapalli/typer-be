@@ -51,11 +51,13 @@ model User {
   currentStreak  Int       @default(0)
   longestStreak  Int       @default(0)
   lastDailyDate  DateTime?
+  lastActive     DateTime  @default(now())
   createdAt      DateTime  @default(now())
   firstName      String?
   lastName       String?
   location       String?
   name           String?
+  rating         Float     @default(0.0)
   accounts       Account[]
   attempts       Attempt[]
   sessions       Session[]
@@ -76,19 +78,24 @@ model Challenge {
   difficulty String
   content    String
   isDaily    Boolean   @default(false)
-  dailyDate  DateTime? @unique
-  createdAt  DateTime  @default(now())
-  attempts   Attempt[]
+  dailyDate             DateTime? @unique
+  difficultyCoefficient Float     @default(1.0)
+  createdAt             DateTime  @default(now())
+  attempts              Attempt[]
 }
 
 model Attempt {
-  id          String    @id @default(cuid())
-  userId      String
-  challengeId String
-  wpm         Float
-  accuracy    Float
-  timeSeconds Float
-  completedAt DateTime  @default(now())
-  challenge   Challenge @relation(fields: [challengeId], references: [id])
-  user        User      @relation(fields: [userId], references: [id])
+  id           String    @id @default(cuid())
+  userId       String
+  challengeId  String
+  wpm          Float
+  accuracy     Float
+  trueAccuracy Float?
+  rawWpm       Float?
+  timeSeconds  Float
+  rawLog       Json?
+  ratingChange Float?
+  completedAt  DateTime  @default(now())
+  challenge    Challenge @relation(fields: [challengeId], references: [id])
+  user         User      @relation(fields: [userId], references: [id])
 }
